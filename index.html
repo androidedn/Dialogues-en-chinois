@@ -731,6 +731,22 @@ body.ruby-on .bubble .py, body.ruby-on .word .py, body.ruby-on .rv-card .py { di
 .diag li.ok { color: var(--pinyin); font-weight: 800; }
 .diag li.bad { color: var(--bad); font-weight: 800; }
 .line { display: grid; gap: .4rem; }
+
+/* ---------- Ascenseur : image fixe, répliques défilantes dans chaque case ---------- */
+.panel { scroll-margin-top: 1rem; }
+@media (min-width: 700px) { .panel { scroll-margin-top: 5.5rem; } }
+.panel > .dialogue {
+  position: relative; flex: 1 1 auto;
+  max-height: min(34vh, 24rem); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-gutter: stable; scroll-padding: 8px;
+  scrollbar-width: auto; scrollbar-color: var(--teal-dark) var(--sun-soft);
+}
+.panel > .dialogue::-webkit-scrollbar { width: 14px; }
+.panel > .dialogue::-webkit-scrollbar-thumb { background: var(--teal-dark); border-radius: 8px; border: 3px solid var(--panel); }
+.panel > .dialogue::-webkit-scrollbar-track { background: var(--sun-soft); }
+.panel > .dialogue:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+@media (max-width: 699px), (max-height: 640px) { .panel > .dialogue { max-height: 40vh; } }
+@media print { .panel > .dialogue { max-height: none; overflow: visible; } }
 .line .practice { border-top: 0; padding: 0 .2rem .1rem; }
 
 .group-title { font-family: 'Bangers', 'Impact', sans-serif; font-weight: 400; letter-spacing: .06em; font-size: 1.5rem; margin: 2rem 0 .8rem; }
@@ -856,7 +872,7 @@ body.ruby-on .bubble .py, body.ruby-on .word .py, body.ruby-on .rv-card .py { di
       <p class="muted" id="offstate"></p>
     </details>
     <div class="speed" role="group" aria-label="Version du site">
-      <span class="speed-label" id="siteversion">Version du site : 20 octobre 2026 · n° 61</span>
+      <span class="speed-label" id="siteversion">Version du site : 16 décembre 2026 · n° 62</span>
       <button type="button" class="tool-btn" id="forceupdate" title="Vide la mémoire du navigateur pour ce site et recharge la page">🔄 Charger la dernière version</button>
     </div>
     <p class="tip">Astuce : désactive « Français » pour t'entraîner, puis touche une bulle pour révéler la traduction.</p>
@@ -1014,7 +1030,7 @@ body.ruby-on .bubble .py, body.ruby-on .word .py, body.ruby-on .rv-card .py { di
     </section>
 
     <section class="note" id="credits">
-      <p class="muted">Version du site : 20 octobre 2026 · n° 61.</p>
+      <p class="muted">Version du site : 16 décembre 2026 · n° 62.</p>
       <h2>Crédits des sons</h2>
       <p>Les ambiances sont de vrais enregistrements sous licence CC0 (domaine public), trouvés sur Freesound et ajustés (boucle continue, volume égalisé) :</p>
       <p><b>Café</b> : « Bustling Cafe Ambience », Talitha5. <b>Marché</b> : « Farmer's market front », blaukreuz. <b>Rue</b> : « leipzig city park autumn atmo with birds wind and cars », Garuda1982. <b>Soir</b> : « crickets night forest with 2 sharp close cicadas back and forth », kyles, mêlé au café adouci. <b>Bureau</b> : « Mechanical keyboard typing », Shyinka, et « Air Conditioner A/C Vent Hum - Room Tone », Sauron974. <b>Repas de famille</b> et <b>supermarché</b> : « italian restaurant ambient », extrafonia. <b>Librairie</b> : « Quiet library ambience », xkeril. <b>Parc</b> : « birds on morning », trezz77, et « large leaves rustle in the wind sound effect », Garuda1982. <b>Métro</b> : « DC Metro - Interior 2 », crashoverride6. <b>Taxi</b> : « city bus ride with engine sound and people atmo », Garuda1982. <b>Pluie</b> : « Rain ambient sounds », DBlover. <b>Hôtel</b> : « Church interior, St Patrick's Cathedral… », TRP, mêlé au murmure du restaurant.</p>
@@ -4572,7 +4588,7 @@ window.__HZ_DATA_GZ = 'H4sIAF/avmoC/3y9za4u3ZKddStbp/0uKef/THdX96WxRM9H1bBkNxACJ
       el.className = 'panel' + (wide ? ' wide' : '');
       el.dataset.place = cfg.place;
       var html = '<div class="cap"><span class="num">' + (i + 1) + '</span><span>' + cfg.caption + '</span></div>';
-      html += '<div class="scene">' + scene(sceneCount++, cfg) + '</div><div class="dialogue">';
+      html += '<div class="scene">' + scene(sceneCount++, cfg) + '</div><div class="dialogue" tabindex="0" role="region" aria-label="Répliques de la case ' + (i + 1) + ' (zone défilante)">';
       cfg.lines.forEach(function (l) { html += lineHtml(l); });
       html += '</div>';
       el.innerHTML = html;
@@ -4607,8 +4623,29 @@ window.__HZ_DATA_GZ = 'H4sIAF/avmoC/3y9za4u3ZKddStbp/0uKef/THdX96WxRM9H1bBkNxACJ
   }
   (function () {
     var nativeScroll = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function () { revealEpisodeOf(this); return nativeScroll.apply(this, arguments); };
+    Element.prototype.scrollIntoView = function () {
+      revealEpisodeOf(this);
+      // Ascenseur : une réplique d'une case remonte dans sa zone défilante, sous l'image ; la page ne bouge que si la case n'est plus bien visible
+      var box = scrollLineInBox(this);
+      if (box) { bringPanel(box.closest('.panel'), nativeScroll); return; }
+      return nativeScroll.apply(this, arguments);
+    };
   })();
+  function smoothOrNot() { return (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth'; }
+  function scrollLineInBox(el) {
+    var box = (el && el.closest) ? el.closest('.panel > .dialogue') : null;
+    if (!box || box === el || box.scrollHeight <= box.clientHeight + 1) return null;
+    var line = el.closest('.line') || el;
+    var top = box.scrollTop + line.getBoundingClientRect().top - box.getBoundingClientRect().top - 6;
+    box.scrollTo({ top: Math.max(0, top), behavior: smoothOrNot() });
+    return box;
+  }
+  function bringPanel(pnl, nativeScroll) {
+    if (!pnl) return;
+    var rc = pnl.getBoundingClientRect(), bar = document.querySelector('.bar');
+    var top = (bar && getComputedStyle(bar).position === 'sticky') ? bar.getBoundingClientRect().bottom : 0;
+    if (rc.top < top - 2 || rc.top > window.innerHeight * 0.35 || rc.bottom > window.innerHeight + 2) nativeScroll.call(pnl, { block: 'start', behavior: smoothOrNot() });
+  }
   function chooseEpisodeByUser(index) { stopAll(); showEpisode(index); }
   epSelect.addEventListener('change', function () { chooseEpisodeByUser(parseInt(epSelect.value, 10)); });
   document.getElementById('epprev').addEventListener('click', function () { chooseEpisodeByUser(currentEpisode - 1); });
@@ -4970,6 +5007,7 @@ window.__HZ_DATA_GZ = 'H4sIAF/avmoC/3y9za4u3ZKddStbp/0uKef/THdX96WxRM9H1bBkNxACJ
       revealEpisodeOf(el);
       if (typeof noteResumeFrom === 'function') noteResumeFrom(el);
       if (!document.body.classList.contains('no-scroll')) el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      else scrollLineInBox(el);
       speak(el.dataset.zh, function () { setTimeout(next, 350); }, el.dataset.who);
     })();
   }
@@ -5475,7 +5513,7 @@ window.__HZ_DATA_GZ = 'H4sIAF/avmoC/3y9za4u3ZKddStbp/0uKef/THdX96WxRM9H1bBkNxACJ
     var ul = document.getElementById('praclog');
     if (ul) { ul.textContent = ''; PLOG.slice(-200).forEach(function (l) { var li = document.createElement('li'); li.textContent = l; ul.appendChild(li); }); ul.scrollTop = ul.scrollHeight; }
   }
-  plog('— page chargée (version n° 61) —');
+  plog('— page chargée (version n° 62) —');
   // On iPad the speech engine reliably hears only the first session after the page is loaded (see the journals).
   // So, before a new exercise, the page reloads itself once and comes back to the same card.
   // Plays a very short silence through the Web Audio API just before listening, to wake up the iPad audio session
